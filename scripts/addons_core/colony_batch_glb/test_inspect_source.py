@@ -37,6 +37,9 @@ def main():
             "c.name = 'SharedMesh'\n"
             "bpy.context.collection.objects.link(c)\n"
             "c.parent = a\n"
+            "c.rotation_mode = 'QUATERNION'\n"
+            "c.rotation_quaternion = (0.9238795, 0.0, 0.3826834, 0.0)\n"
+            "c.delta_scale = (0.0, 1.0, -2.0)\n"
             "bpy.ops.object.armature_add()\n"
             "bpy.context.object.name = 'Rig'\n"
             "i = bpy.data.images.new('MissingTexture', width=4, height=4)\n"
@@ -70,6 +73,16 @@ def main():
         assert report["unique_mesh_polygons"] == 6
         rows = {row["name"]: row for row in report["objects"]}
         assert rows["SharedMesh"]["parent"] == "SourceMesh"
+        assert rows["SharedMesh"]["rotation_mode"] == "QUATERNION"
+        assert rows["SharedMesh"]["rotation_euler"] is None
+        assert rows["SharedMesh"]["rotation_quaternion"] == [0.9238795042037964, 0.0, 0.3826833963394165, 0.0]
+        assert rows["SharedMesh"]["delta_scale"] == [0.0, 1.0, -2.0]
+        assert rows["SharedMesh"]["effective_local_scale"] == [0.0, 1.0, -2.0]
+        shared_codes = {row["code"] for row in report["issues"] if row.get("object") == "SharedMesh"}
+        assert {"zero_scale", "negative_scale", "nonuniform_scale"} <= shared_codes
+        assert rows["SourceMesh"]["rotation_mode"] == "XYZ"
+        assert rows["SourceMesh"]["rotation_euler"] == [0.0, 0.0, 0.0]
+        assert rows["SourceMesh"]["rotation_quaternion"] is None
         assert rows["SourceMesh"]["materials"] == ["PBRFixture"]
         assert rows["SourceMesh"]["modifiers"][0]["type"] == "SUBSURF"
         assert rows["Rig"]["bone_count"] == 1
