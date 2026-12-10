@@ -18,3 +18,5 @@ python asset_accept.py --report source.json --policy hero_character.policy.json 
 ```
 
 Policy schema `colony.blender.asset-policy/v1` can bound object, vertex, polygon, image, action, bone and image-dimension counts; require complete inventory, UVs or an armature; restrict object types; and forbid named source issue codes. Unknown policy keys are errors so typos cannot silently weaken a budget. A PASS receipt is `colony.blender.asset-acceptance/v1` with `promotion_authority=false`; evaluated geometry, deformation, GLB export, Godot import, runtime rendering, collision, animation playback, performance, visual quality and artistic acceptance remain explicitly unverified. This lets each game/asset class own its budget without baking arbitrary colony-wide limits into Blender.
+
+Rotation inventory records `rotation_mode` plus only the active representation: Euler values for Euler modes, quaternion values for `QUATERNION`, or axis-angle values for `AXIS_ANGLE`. Scale readiness records base `scale`, `delta_scale`, and componentwise `effective_local_scale`; zero/mirrored/nonuniform advisories use the effective local scale Blender applies before constraints/modifiers.
