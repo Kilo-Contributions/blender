@@ -33,12 +33,22 @@ def inventory():
     rows = []
     for o in objects[:LIMIT]:
         scale = [float(v) for v in o.scale]
+        delta_scale = [float(v) for v in o.delta_scale]
+        effective_scale = [scale[i] * delta_scale[i] for i in range(3)]
+        rotation_mode = o.rotation_mode
         row = {"name": o.name, "type": o.type,
                "parent": o.parent.name if o.parent else None,
                "collections": sorted(c.name for c in o.users_collection),
                "location": [float(v) for v in o.location],
-               "rotation_euler": [float(v) for v in o.rotation_euler],
-               "scale": scale,
+               "rotation_mode": rotation_mode,
+               "rotation_euler": ([float(v) for v in o.rotation_euler]
+                                  if rotation_mode not in {"QUATERNION", "AXIS_ANGLE"} else None),
+               "rotation_quaternion": ([float(v) for v in o.rotation_quaternion]
+                                       if rotation_mode == "QUATERNION" else None),
+               "rotation_axis_angle": ([float(v) for v in o.rotation_axis_angle]
+                                       if rotation_mode == "AXIS_ANGLE" else None),
+               "scale": scale, "delta_scale": delta_scale,
+               "effective_local_scale": effective_scale,
                "hide_render": bool(o.hide_render),
                "modifiers": [{"name": m.name, "type": m.type,
                               "show_viewport": bool(m.show_viewport),
@@ -46,11 +56,11 @@ def inventory():
                "constraints": [c.type for c in o.constraints],
                "action": o.animation_data.action.name
                if o.animation_data and o.animation_data.action else None}
-        if any(abs(v) < 1e-8 for v in scale):
+        if any(abs(v) < 1e-8 for v in effective_scale):
             issues.append({"severity": "warning", "code": "zero_scale", "object": o.name})
-        if any(v < 0.0 for v in scale):
+        if any(v < 0.0 for v in effective_scale):
             issues.append({"severity": "info", "code": "negative_scale", "object": o.name})
-        mags = [abs(v) for v in scale]
+        mags = [abs(v) for v in effective_scale]
         if max(mags) - min(mags) > 1e-5:
             issues.append({"severity": "info", "code": "nonuniform_scale", "object": o.name})
         if o.type == "MESH":
