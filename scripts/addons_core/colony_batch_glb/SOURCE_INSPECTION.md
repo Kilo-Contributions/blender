@@ -7,3 +7,14 @@ The JSON also records source transforms, mesh edge/loop/UV/color/shape-key/verte
 ## Cross-engine metrology canary
 
 `python test_godot_handoff.py --blender ABSOLUTE_BLENDER --godot ABSOLUTE_GODOT --output ABSOLUTE_NEW_DIRECTORY` (Windows colony: add `--slot C:\dev\tools\colony\godot_slot.ps1`). Manufactures a disposable asymmetric two-mesh `.blend`, calls the existing source inspector and batch exporter, then loads the actual GLB using Godot `GLTFDocument` in an isolated fixture project. Checks nonzero batch denominator, 24 triangles, named materials, parent-child relationship, world-space centers and dimensions across Z-up/Y-up conversion, and source/artifact hash stability. Retains the blend, GLB, native reports, logs and final receipt. Tests headless resource loading, not editor import settings, renderer quality or gameplay. No engine rebuild required; engine pins and native build identity remain separate qualification conditions.
+
+
+## Policy gate
+
+Keep measurement separate from acceptance. The Blender-side inspector reports source facts; `asset_accept.py` consumes that JSON plus an explicit per-asset policy and never opens Blender:
+
+```sh
+python asset_accept.py --report source.json --policy hero_character.policy.json --output acceptance.json
+```
+
+Policy schema `colony.blender.asset-policy/v1` can bound object, vertex, polygon, image, action, bone and image-dimension counts; require complete inventory, UVs or an armature; restrict object types; and forbid named source issue codes. Unknown policy keys are errors so typos cannot silently weaken a budget. A PASS receipt is `colony.blender.asset-acceptance/v1` with `promotion_authority=false`; evaluated geometry, deformation, GLB export, Godot import, runtime rendering, collision, animation playback, performance, visual quality and artistic acceptance remain explicitly unverified. This lets each game/asset class own its budget without baking arbitrary colony-wide limits into Blender.
