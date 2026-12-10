@@ -1,0 +1,44 @@
+name: Colony Blender source inspection
+on:
+  push:
+    branches:
+      - 'colony/5.3.0/source-inspection'
+    paths:
+      - 'scripts/addons_core/colony_batch_glb/inspect_source.py'
+      - 'scripts/addons_core/colony_batch_glb/test_inspect_source.py'
+      - 'scripts/addons_core/colony_batch_glb/SOURCE_INSPECTION.md'
+      - '.github/workflows/colony-source-inspection.yml'
+  pull_request:
+    paths:
+      - 'scripts/addons_core/colony_batch_glb/inspect_source.py'
+      - 'scripts/addons_core/colony_batch_glb/test_inspect_source.py'
+      - 'scripts/addons_core/colony_batch_glb/SOURCE_INSPECTION.md'
+      - '.github/workflows/colony-source-inspection.yml'
+permissions:
+  contents: read
+
+jobs:
+  blender-5-3-source-inspection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify official Blender 5.3.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/blender-5.3.0"
+          mkdir -p "$root"
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3             --output blender-5.3.0-linux-x64.tar.xz             https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          curl --fail --location --retry 3             --output blender-5.3.0.sha256             https://download.blender.org/release/Blender5.3/blender-5.3.0.sha256
+          grep ' blender-5.3.0-linux-x64.tar.xz$' blender-5.3.0.sha256 | sha256sum --check -
+          tar -xJf blender-5.3.0-linux-x64.tar.xz -C "$root" --strip-components=1
+          "$root/blender" --version | tee "$RUNNER_TEMP/blender-version.txt"
+          grep -F 'Blender 5.3.0' "$RUNNER_TEMP/blender-version.txt"
+      - name: Native inspector regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/addons_core/colony_batch_glb/test_inspect_source.py             --blender "$RUNNER_TEMP/blender-5.3.0/blender"             2>&1 | tee "$RUNNER_TEMP/source-inspection.log"
+          grep -F '3/3 native source inspection cases passed' "$RUNNER_TEMP/source-inspection.log"
