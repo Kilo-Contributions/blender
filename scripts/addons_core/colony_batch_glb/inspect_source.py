@@ -29,20 +29,49 @@ def inventory():
     counts = {}
     for o in objects:
         counts[o.type] = counts.get(o.type, 0) + 1
+    issues = []
     rows = []
     for o in objects[:LIMIT]:
+        scale = [float(v) for v in o.scale]
         row = {"name": o.name, "type": o.type,
                "parent": o.parent.name if o.parent else None,
                "collections": sorted(c.name for c in o.users_collection),
-               "modifiers": [{"name": m.name, "type": m.type} for m in o.modifiers],
+               "location": [float(v) for v in o.location],
+               "rotation_euler": [float(v) for v in o.rotation_euler],
+               "scale": scale,
+               "hide_render": bool(o.hide_render),
+               "modifiers": [{"name": m.name, "type": m.type,
+                              "show_viewport": bool(m.show_viewport),
+                              "show_render": bool(m.show_render)} for m in o.modifiers],
                "constraints": [c.type for c in o.constraints],
                "action": o.animation_data.action.name
                if o.animation_data and o.animation_data.action else None}
+        if any(abs(v) < 1e-8 for v in scale):
+            issues.append({"severity": "warning", "code": "zero_scale", "object": o.name})
+        if any(v < 0.0 for v in scale):
+            issues.append({"severity": "info", "code": "negative_scale", "object": o.name})
+        mags = [abs(v) for v in scale]
+        if max(mags) - min(mags) > 1e-5:
+            issues.append({"severity": "info", "code": "nonuniform_scale", "object": o.name})
         if o.type == "MESH":
-            row.update(mesh=o.data.name, vertices=len(o.data.vertices),
-                       polygons=len(o.data.polygons),
+            row.update(mesh=o.data.name,
+                       vertices=len(o.data.vertices), edges=len(o.data.edges),
+                       loops=len(o.data.loops), polygons=len(o.data.polygons),
+                       uv_layers=[uv.name for uv in o.data.uv_layers],
+                       color_attributes=[a.name for a in o.data.color_attributes],
+                       shape_key_blocks=(len(o.data.shape_keys.key_blocks)
+                                         if o.data.shape_keys else 0),
+                       vertex_groups=len(o.vertex_groups),
                        materials=[s.material.name if s.material else None
                                   for s in o.material_slots])
+            if not len(o.data.vertices) or not len(o.data.polygons):
+                issues.append({"severity": "warning", "code": "empty_mesh", "object": o.name})
+            if not len(o.data.uv_layers):
+                issues.append({"severity": "info", "code": "mesh_without_uv", "object": o.name})
+            for m in o.modifiers:
+                if m.type == "ARMATURE" and getattr(m, "object", None) is None:
+                    issues.append({"severity": "warning", "code": "armature_modifier_without_target",
+                                   "object": o.name, "modifier": m.name})
         elif o.type == "ARMATURE":
             row["bones"] = [{"name": b.name, "parent": b.parent.name if b.parent else None,
                              "deform": b.use_deform} for b in o.data.bones[:LIMIT]]
@@ -59,6 +88,8 @@ def inventory():
             availability = "present" if resolved and os.path.isfile(resolved) else "missing"
         image_rows.append({"name": i.name, "source": i.source, "packed": packed,
                            "availability": availability, "size": list(i.size)})
+        if availability == "missing":
+            issues.append({"severity": "warning", "code": "missing_external_image", "image": i.name})
     actions = sorted(bpy.data.actions, key=lambda a: a.name)
     action_rows = [{"name": a.name, "frame_range": list(a.frame_range),
                     "slots": len(a.slots)} for a in actions[:LIMIT]]
@@ -74,6 +105,8 @@ def inventory():
             "unique_mesh_polygons": sum(len(m.polygons) for m in meshes.values()),
             "objects": rows, "image_count": len(images), "images": image_rows,
             "action_count": len(actions), "actions": action_rows,
+            "issue_count": len(issues), "issues": issues,
+            "issues_are_advisory": True,
             "truncated": truncated, "evaluated_geometry": False,
             "render_proof": False, "export_proof": False}
 
