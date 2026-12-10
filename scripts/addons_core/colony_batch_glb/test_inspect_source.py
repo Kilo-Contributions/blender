@@ -41,7 +41,10 @@ def main():
             "c.rotation_quaternion = (0.9238795, 0.0, 0.3826834, 0.0)\n"
             "c.delta_scale = (0.0, 1.0, -2.0)\n"
             "bpy.ops.object.armature_add()\n"
-            "bpy.context.object.name = 'Rig'\n"
+            "r = bpy.context.object\n"
+            "r.name = 'Rig'\n"
+            "r.rotation_mode = 'AXIS_ANGLE'\n"
+            "r.rotation_axis_angle = (0.5, 0.0, 0.0, 1.0)\n"
             "i = bpy.data.images.new('MissingTexture', width=4, height=4)\n"
             "i.source = 'FILE'\n"
             "i.filepath = '//missing.png'\n"
@@ -75,7 +78,8 @@ def main():
         assert rows["SharedMesh"]["parent"] == "SourceMesh"
         assert rows["SharedMesh"]["rotation_mode"] == "QUATERNION"
         assert rows["SharedMesh"]["rotation_euler"] is None
-        assert rows["SharedMesh"]["rotation_quaternion"] == [0.9238795042037964, 0.0, 0.3826833963394165, 0.0]
+        assert all(abs(a - b) < 1e-6 for a, b in zip(
+            rows["SharedMesh"]["rotation_quaternion"], [0.9238795, 0.0, 0.3826834, 0.0]))
         assert rows["SharedMesh"]["delta_scale"] == [0.0, 1.0, -2.0]
         assert rows["SharedMesh"]["effective_local_scale"] == [0.0, 1.0, -2.0]
         shared_codes = {row["code"] for row in report["issues"] if row.get("object") == "SharedMesh"}
@@ -86,6 +90,10 @@ def main():
         assert rows["SourceMesh"]["materials"] == ["PBRFixture"]
         assert rows["SourceMesh"]["modifiers"][0]["type"] == "SUBSURF"
         assert rows["Rig"]["bone_count"] == 1
+        assert rows["Rig"]["rotation_mode"] == "AXIS_ANGLE"
+        assert rows["Rig"]["rotation_euler"] is None
+        assert all(abs(a - b) < 1e-6 for a, b in zip(
+            rows["Rig"]["rotation_axis_angle"], [0.5, 0.0, 0.0, 1.0]))
         assert report["actions"][0]["frame_range"] == [1.0, 24.0]
         assert report["images"][0]["availability"] == "missing"
         assert report["source_sha256"] == before and not report["truncated"]
