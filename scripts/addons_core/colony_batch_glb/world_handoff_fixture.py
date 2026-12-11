@@ -32,6 +32,27 @@ def box(name, pos, size, mat):
     return obj
 
 
+def make_visual_export_instances(points, material):
+    """Create export-only linked meshes from the authored GN point domain."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    prototype = bpy.context.object
+    prototype.name = "VisualPostPrototype"
+    prototype.scale = (0.45, 0.45, 1.2)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    prototype.data.materials.append(material)
+    prototype.hide_render = True
+    result = []
+    for index, position in enumerate(points):
+        obj = prototype.copy()
+        obj.data = prototype.data
+        obj.name = f"VisualPost_{index:02d}"
+        obj.location = position
+        obj.hide_render = False
+        bpy.context.collection.objects.link(obj)
+        result.append(obj)
+    return prototype, result
+
+
 def build(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     stone = material("Basalt", (0.12, 0.18, 0.22), 0.86)
@@ -41,9 +62,10 @@ def build(out):
 
     # Four authored points, one procedural geometry recipe. Explicitly realize
     # instances before export so downstream collision can use ordinary meshes.
+    authored_points = [(-5, -3.4, 0.6), (-5, 3.4, 0.6),
+                       (5, -3.4, 0.6), (5, 3.4, 0.6)]
     points = bpy.data.meshes.new("PostPositions")
-    points.from_pydata([(-5, -3.4, 0.6), (-5, 3.4, 0.6),
-                        (5, -3.4, 0.6), (5, 3.4, 0.6)], [], [])
+    points.from_pydata(authored_points, [], [])
     points.update()
     posts = bpy.data.objects.new("ProceduralPosts", points)
     bpy.context.collection.objects.link(posts)
@@ -84,12 +106,42 @@ def build(out):
     glb = out / "world.glb"
     bpy.ops.wm.save_as_mainfile(filepath=str(source))
     before = sha(source)
-    bpy.ops.export_scene.gltf(filepath=str(glb), export_format="GLB", export_apply=True)
+
+    # The editable source keeps the Geometry Nodes recipe. The transport asset
+    # deliberately separates visual repetition from collision/navigation:
+    # four linked visual objects share one mesh datablock, while floor/barrier
+    # remain the only collision proxy candidates downstream.
+    prototype, visual_instances = make_visual_export_instances(authored_points, trim)
+    assert len(visual_instances) == 4
+    assert len({id(obj.data) for obj in visual_instances}) == 1
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in (floor, wall, *visual_instances):
+        obj.hide_set(False)
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = floor
+    result = bpy.ops.export_scene.gltf(
+        filepath=str(glb),
+        export_format="GLB",
+        export_apply=True,
+        use_selection=True,
+        export_extras=True,
+    )
+    assert "FINISHED" in result
     assert glb.is_file() and glb.stat().st_size > 0 and sha(source) == before
-    report = {"schema": "colony.world-handoff.blender.v1", "blender_version": list(bpy.app.version),
+    for obj in visual_instances:
+        bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.objects.remove(prototype, do_unlink=True)
+    assert sha(source) == before
+
+    report = {"schema": "colony.world-handoff.blender.v2", "blender_version": list(bpy.app.version),
               "source_sha256": before, "glb_sha256": sha(glb), "objects": rows,
               "glb_bytes": glb.stat().st_size,
-              "scope": "evaluated_geometry_and_export_not_render_or_runtime"}
+              "collision_proxy_names": ["WalkableFloor", "TraversalBarrier"],
+              "visual_instance_prefix": "VisualPost_",
+              "visual_instances": len(authored_points),
+              "visual_unique_meshes": 1,
+              "source_geometry_nodes_preserved": True,
+              "scope": "editable_gn_source_plus_shared_visual_instances_and_collision_proxy_transport_not_render_or_runtime"}
     with (out / "blender-report.json").open("x", encoding="utf-8") as f:
         json.dump(report, f, indent=2, allow_nan=False)
     print(json.dumps(report))
