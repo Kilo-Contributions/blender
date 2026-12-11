@@ -1,0 +1,75 @@
+name: Portable Blender 5.3.0 for offline agent development
+on:
+  push:
+    branches:
+      - gpt6/linux-agent-portable-blender-20261210
+permissions:
+  contents: read
+concurrency:
+  group: blender-agent-portable-5-3-0
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and verify official Linux release
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://download.blender.org/release/Blender5.3
+          file=blender-5.3.0-linux-x64.tar.xz
+          mkdir -p parts
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 240 --proto '=https' --proto-redir '=https' "$base/blender-5.3.0.sha256" -o publisher.sha256
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 300 --proto '=https' --proto-redir '=https' "$base/$file" -o "$file"
+          awk -v file="$file" '$2 == file || $2 == "*" file {print $1 "  " file}' publisher.sha256 > package.sha256
+          test "$(wc -l < package.sha256)" -eq 1
+          sha256sum -c package.sha256
+          split -b 80M -d -a 2 "$file" parts/blender.part-
+          test "$(find parts -maxdepth 1 -type f | wc -l)" -eq 5
+          sha256sum parts/blender.part-* > parts.sha256
+          cat package.sha256 parts.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-part-00
+          path: parts/blender.part-00
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-part-01
+          path: parts/blender.part-01
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-part-02
+          path: parts/blender.part-02
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-part-03
+          path: parts/blender.part-03
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-part-04
+          path: parts/blender.part-04
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blender-linux-5.3.0-checksums
+          path: |
+            publisher.sha256
+            package.sha256
+            parts.sha256
+          retention-days: 1
+          if-no-files-found: error
