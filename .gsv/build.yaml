@@ -1,0 +1,20 @@
+# Exact-head GSV source contract for the colony Blender fork.
+# Native Blender execution/export remains a separate receipt.
+schema: gsv.build/v1
+project:
+  id: colony-blender
+  type: engine-source
+  repo: Kilo-Contributions/blender
+toolchains:
+  python: "3"
+commands:
+  check:
+    - name: Asset acceptance policy regression
+      run: cd scripts/addons_core/colony_batch_glb && ${python} -m unittest -v test_asset_accept.py
+      requires: [python]
+    - name: Colony authoring tool syntax
+      run: ${python} -m py_compile scripts/addons_core/colony_batch_glb/asset_accept.py scripts/addons_core/colony_batch_glb/cli.py scripts/addons_core/colony_batch_glb/inspect_source.py
+      requires: [python]
+security:
+  network_required: false
+  secrets_required: false
