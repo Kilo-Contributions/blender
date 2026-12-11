@@ -1,3 +1,17 @@
 # Procedural world handoff lab
-Run stock or fork Blender with `blender -b --factory-startup --disable-autoexec --python-exit-code 3 --python world_handoff_fixture.py -- --output-dir ABSOLUTE_NEW_DIRECTORY`. Creates a saved editable .blend, a GLB, and a source/evaluated geometry receipt. The four-point source mesh drives a Geometry Nodes cube-instance recipe with explicit realization and material assignment. Source topology and evaluated/export topology are different domains. The native dependency graph computes modifier output; to_mesh allocates temporary evaluated data and to_mesh_clear releases it. Names designate walkable floor, barrier and procedural posts. This is an architectural test asset, not artistic production.
-Source reading: pinned Blender [depsgraph_eval.cc](https://github.com/Kilo-Contributions/blender/blob/02f0899d78e374b63e7181d9061e1f7ab03419cc/source/blender/depsgraph/intern/depsgraph_eval.cc#L55), [realize instances](https://github.com/Kilo-Contributions/blender/blob/02f0899d78e374b63e7181d9061e1f7ab03419cc/source/blender/nodes/geometry/nodes/node_geo_realize_instances.cc#L104), [RNA evaluated mesh lifecycle](https://github.com/Kilo-Contributions/blender/blob/02f0899d78e374b63e7181d9061e1f7ab03419cc/source/blender/makesrna/intern/rna_object_api.cc#L426-L448). Do not equate a successful export with navigation, collision, or visual quality. For a large world use separate authored collision/navigation proxies, LOD and instance-preserving import where suitable; this tiny fixture deliberately realizes posts to validate the handoff. The paired Godot lab consumes the exact GLB hash.
+
+Run stock or fork Blender with `blender -b --factory-startup --disable-autoexec --python-exit-code 3 --python world_handoff_fixture.py -- --output-dir ABSOLUTE_NEW_DIRECTORY`.
+
+The saved editable `.blend` keeps the four-point Geometry Nodes source recipe and proves its evaluated geometry through Blender's dependency graph. The transport GLB deliberately uses a different representation:
+- `WalkableFloor` and `TraversalBarrier` are named collision/navigation proxy candidates.
+- Four `VisualPost_XX` objects share one mesh datablock and are export-only visual instances.
+- The original Geometry Nodes object is not exported as collision geometry.
+- Source SHA-256 is recorded before transport generation and must remain unchanged after export.
+
+This is the production lesson: preserve rich/procedural authoring in Blender, export repeated visual structure economically, and give Godot deliberate physics/navigation proxies instead of blindly turning every rendered triangle into collision.
+
+The paired Godot lab consumes the exact GLB hash, verifies the shared visual mesh, collapses the four visual nodes into one `MultiMeshInstance3D`, creates trimesh collision only for the two named proxies, proves a ray through a visual post is collision-free, bakes navigation, verifies a blocked direct route and physically drives a `CharacterBody3D` around the barrier.
+
+This tiny fixture is architecture proof, not artistic production or large-world performance proof. Large worlds should additionally cell visual batches for culling, maintain LOD/HLOD policy, budget collision proxies, and qualify import/runtime behavior on target hardware.
+
+Pinned source reading remains anchored in Blender's dependency graph / evaluated mesh lifecycle. Blender 5.3's glTF exporter also exposes Geometry Nodes and GPU-instance export features, but this lab intentionally does not require runtime support for a particular glTF instancing extension; linked visual nodes are converted to Godot MultiMesh explicitly downstream.
