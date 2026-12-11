@@ -28,7 +28,25 @@ jobs:
           split -b 80M -d -a 2 "$file" parts/blender.part-
           test "$(find parts -maxdepth 1 -type f | wc -l)" -eq 5
           sha256sum parts/blender.part-* > parts.sha256
-          cat package.sha256 parts.sha256
+          cat parts/blender.part-* > reconstructed.tar.xz
+          test "$(stat -c %s reconstructed.tar.xz)" -eq "$(stat -c %s "$file")"
+          expected="$(cut -d ' ' -f1 package.sha256)"
+          test "$(sha256sum reconstructed.tar.xz | cut -d ' ' -f1)" = "$expected"
+          tar -tJf reconstructed.tar.xz >/tmp/blender-archive-files.txt
+          test "$(wc -l < /tmp/blender-archive-files.txt)" -gt 100
+          root="$(head -n1 /tmp/blender-archive-files.txt | cut -d/ -f1)"
+          test -n "$root"
+          grep -Fx "$root/blender" /tmp/blender-archive-files.txt
+          {
+            echo "schema=colony.portable-blender-transport/v1"
+            echo "archive=$file"
+            echo "sha256=$expected"
+            echo "parts=$(find parts -maxdepth 1 -name 'blender.part-*' -type f | wc -l)"
+            echo "archive_entries=$(wc -l < /tmp/blender-archive-files.txt)"
+            echo "root=$root"
+            echo "rehydrate=cat blender.part-* > $file && sha256sum -c package.sha256 && tar -xJf $file"
+          } > transport-receipt.txt
+          cat package.sha256 parts.sha256 transport-receipt.txt
       - uses: actions/upload-artifact@v4
         with:
           name: blender-linux-5.3.0-part-00
@@ -71,5 +89,6 @@ jobs:
             publisher.sha256
             package.sha256
             parts.sha256
+            transport-receipt.txt
           retention-days: 1
           if-no-files-found: error
