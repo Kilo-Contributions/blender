@@ -37,6 +37,14 @@ jobs:
           root="$(head -n1 /tmp/blender-archive-files.txt | cut -d/ -f1)"
           test -n "$root"
           grep -Fx "$root/blender" /tmp/blender-archive-files.txt
+          test "$(tar -tJf reconstructed.tar.xz "$root/blender" | wc -l)" -eq 1
+          blender_mode="$(tar -tvJf reconstructed.tar.xz "$root/blender" | awk 'NR==1 {print $1}')"
+          [[ "$blender_mode" == -* ]]
+          [[ "$blender_mode" == *x* ]]
+          mkdir -p /tmp/blender-entry
+          tar -xJf reconstructed.tar.xz -C /tmp/blender-entry "$root/blender"
+          test -f "/tmp/blender-entry/$root/blender"
+          test -x "/tmp/blender-entry/$root/blender"
           {
             echo "schema=colony.portable-blender-transport/v1"
             echo "archive=$file"
@@ -44,6 +52,9 @@ jobs:
             echo "parts=$(find parts -maxdepth 1 -name 'blender.part-*' -type f | wc -l)"
             echo "archive_entries=$(wc -l < /tmp/blender-archive-files.txt)"
             echo "root=$root"
+            echo "blender_entry_mode=$blender_mode"
+            echo "blender_entry_regular_file=true"
+            echo "blender_entry_executable=true"
             echo "rehydrate=cat blender.part-* > $file && sha256sum -c package.sha256 && tar -xJf $file"
           } > transport-receipt.txt
           cat package.sha256 parts.sha256 transport-receipt.txt
